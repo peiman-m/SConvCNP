@@ -1,0 +1,9 @@
+include:
+  - ./gp.yaml
+
+params:
+  kernels:
+    - ${matern12_kernel}
+
+misc:
+  output_generator: gp-matern12

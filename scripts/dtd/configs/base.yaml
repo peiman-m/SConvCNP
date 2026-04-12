@@ -1,0 +1,122 @@
+dataset:
+  train:
+    _target_: utils.data.image.DTDDataset
+    dirpath: dataset-files/image/dtd
+    split: train
+    download: true
+  validation:
+    _target_: utils.data.image.DTDDataset
+    dirpath: dataset-files/image/dtd
+    split: val
+    download: true
+  test:
+    _target_: utils.data.image.DTDDataset
+    dirpath: dataset-files/image/dtd
+    split: test
+    download: true
+
+_shared_gen_configs: &shared_gen_configs
+    min_nc: 5
+    max_nc: 1024
+    # min_nt: 5
+    # max_nt: 250
+    use_all_targets: true
+    batch_size: 16
+
+generators:
+  train:
+    _target_: utils.data.image.DTDGenerator
+    # samples_per_epoch: 4
+    dataset: ${dataset.train}
+    <<: *shared_gen_configs
+
+  validation:
+    _target_: utils.data.image.DTDGenerator
+    # samples_per_epoch: 4
+    dataset: ${dataset.validation}
+    deterministic: true
+    deterministic_seed: 2025
+    <<: *shared_gen_configs
+    
+  test:
+    _target_: utils.data.image.DTDGenerator
+    # samples_per_epoch: 8
+    dataset: ${dataset.test}
+    deterministic: true
+    deterministic_seed: 2026
+    <<: *shared_gen_configs
+
+plot_fn:
+  _target_: utils.plot_fn.ImagePlotter
+  figsize: [8.0, 3.0]
+  savefig: False
+  show_plots: false
+  logging: true   # Will work if wandb_logging_enabled is true
+
+params:
+  x_dim: 2
+  y_dim: 3
+
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1.0e-4
+  # weight_decay: 0.01
+
+misc:
+  # Experiment Naming and Organization
+  experiment_name: DTD
+  model_run_name: ${model_name}-seed=${.seed}
+
+  # Logging Configuration
+  wandb_logging_enabled: true   # Master toggle for W&B logging
+  wandb_user: your-wandb-entity
+  project: SConvCNP-${.experiment_name}
+  name: ${.model_run_name}
+  eval_name: ${.name}_eval
+  hardware_callback: true       # Hardware and Performance
+
+  # Checkpointing Configuration
+  checkpointing:
+    # Master controls
+    enabled: true                         # Master toggle for all checkpointing
+    local: true                          # Enable/disable local checkpointing
+    wandb_save: false                    # Enable/disable saving checkpoints in wandb
+    # Resume configuration
+    resume:
+      enabled: false                     # Enable/disable resuming from checkpoint
+      checkpoint_path: null              # Path to checkpoint file (local path or wandb artifact)
+    # Last checkpoint configuration
+    last:
+      enabled: true                      # Enable/disable saving most recent epoch as \'last.ckpt\'
+    # Periodic checkpoint configuration
+    periodic:
+      enabled: false                      # Enable/disable periodic checkpointing
+      every_n_epochs: 10                 # Save frequency
+    # General settings
+    enable_version_counter: true         # Add version to duplicate checkpoint filenames
+    save_weights_only: true              # Only save model weights
+
+  default_lightning_logger: false         # Enable/disable PyTorch lightning's default local log files
+  
+  # Directory structure for local artifacts
+  artifacts_dir: artifacts/sconvcnp/${.experiment_name}/x=${params.x_dim}d_y=${params.y_dim}d/model=${model_name}/seed=${.seed}
+  checkpoint_dirpath: ${.artifacts_dir}/checkpoints
+  metrics_dirpath: ${.artifacts_dir}/metrics
+  plots_dirpath: ${.artifacts_dir}/plots
+  wandb_save_dir_train: ${.artifacts_dir}/train  # will automatically create a wandb directory
+  wandb_save_dir_eval: ${.artifacts_dir}/eval
+  
+  # Plotting Configuration
+  num_plots: 6
+  plot_interval: 20
+  plot_fn: ${plot_fn}
+
+  # Training Settings
+  seed: 0
+  epochs: 500
+  check_validation_every_n_epoch: 1
+  enable_progress_bar: true
+  gradient_clip_val: 0.5
+
+

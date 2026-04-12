@@ -1,0 +1,33 @@
+input_generators:
+
+  train:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    target_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    context_range: [-3.0, 3.0]
+    target_range: [-3.0, 3.0]
+
+  validation:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    target_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    context_range: [-3.0, 3.0]
+    target_range: [-3.0, 3.0]
+
+  test:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    target_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    context_range: [-3.0, 3.0]
+    target_range: [-3.0, 3.0]
+
+misc:
+  input_generator: 
+    train: uniform
+    eval: uniform

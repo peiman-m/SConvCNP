@@ -1,0 +1,143 @@
+generators:
+  # Common configuration shared by all generators
+  _shared_ds_configs: &shared_ds_configs
+    area: "ca"
+    years: [2020]
+    subsample_factor: 6
+    normalize: "minmax"
+    window_size: 14
+    time_unit: "day"
+    download: true
+    use_cached: true
+    random_state: 42
+
+  _shared_gen_configs: &shared_gen_configs
+    # xc_range: [0, 5]
+    # xt_range: [0, 7]
+    min_nc: 5
+    max_nc: 25
+    batch_size: 32
+
+  train:
+    _target_: utils.data.TrafficGenerator
+    dataset:
+      _target_: utils.data.TrafficDataset
+      subset: "train"
+      <<: *shared_ds_configs
+    min_nt: 5
+    max_nt: 25
+    # samples_per_epoch: 16
+    <<: *shared_gen_configs
+
+  validation:
+    _target_: utils.data.TrafficGenerator
+    dataset:
+      _target_: utils.data.TrafficDataset
+      subset: "validation"
+      <<: *shared_ds_configs
+    min_nt: 256
+    max_nt: 256
+    # samples_per_epoch: 16
+    deterministic: true
+    deterministic_seed: 2025
+    <<: *shared_gen_configs
+
+  test:
+    _target_: utils.data.TrafficGenerator
+    dataset:
+      _target_: utils.data.TrafficDataset
+      subset: "test"
+      <<: *shared_ds_configs
+    min_nt: 50
+    max_nt: 50
+    # samples_per_epoch: 32
+    deterministic: true
+    deterministic_seed: 2026
+    <<: *shared_gen_configs
+
+plot_fn:
+  _target_: utils.plot_fn.TrafficPlotter
+  xc_range_eval: [0.0, 14.0]
+  xt_range_eval: [0.0, 14.0]
+  xc_range_train: [0.0, 14.0]
+  xt_range_train: [0.0, 14.0]
+  y_range: [0.0, 1.0]
+  figsize: [8.0, 4.0]
+  savefig: false
+  show_plots: false
+  # plot_dir: ${misc.plots_dirpath}
+  points_per_unit: 48
+  plot_mode: "dense"
+
+setconv_grid_params:
+  resolution: ${eval:'1.0 / 48.0'}
+  margin: 0.5
+  multiple_of: 64
+  init_lengthscale: ${eval:'2 * ${.resolution}'}
+
+params:
+  x_dim: 1
+  y_dim: 1
+
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1.0e-4
+
+misc:
+  # Experiment Naming and Organization
+  experiment_name: traffic
+  model_run_name: ${model_name}-seed=${.seed}
+  
+  # Logging Configuration
+  wandb_logging_enabled: true   # Master toggle for W&B logging
+  wandb_user: your-wandb-entity
+  project: SConvCNP-${.experiment_name}
+  name: ${.model_run_name}
+  eval_name: ${.name}_eval
+  hardware_callback: true       # Hardware and Performance
+
+  # Checkpointing Configuration
+  checkpointing:
+    # Master controls
+    enabled: true                         # Master toggle for all checkpointing
+    local: true                          # Enable/disable local checkpointing
+    wandb_save: false                    # Enable/disable saving checkpoints in wandb
+    # Resume configuration
+    resume:
+      enabled: false                     # Enable/disable resuming from checkpoint
+      checkpoint_path: null              # Path to checkpoint file (local path or wandb artifact)
+    # Last checkpoint configuration
+    last:
+      enabled: true                      # Enable/disable saving most recent epoch as \'last.ckpt\'
+    # Periodic checkpoint configuration
+    periodic:
+      enabled: false                      # Enable/disable periodic checkpointing
+      every_n_epochs: 10                 # Save frequency
+    # General settings
+    enable_version_counter: true         # Add version to duplicate checkpoint filenames
+    save_weights_only: true              # Only save model weights
+
+  default_lightning_logger: false         # Enable/disable PyTorch lightning's default local log files
+  
+  # Directory structure for local artifacts
+  artifacts_dir: artifacts/sconvcnp/${.experiment_name}/x=${params.x_dim}d_y=${params.y_dim}d/model=${model_name}/seed=${.seed}
+  checkpoint_dirpath: ${.artifacts_dir}/checkpoints
+  metrics_dirpath: ${.artifacts_dir}/metrics
+  plots_dirpath: ${.artifacts_dir}/plots
+  wandb_save_dir_train: ${.artifacts_dir}/train  # will automatically create a wandb directory
+  wandb_save_dir_eval: ${.artifacts_dir}/eval
+  
+  # Plotting Configuration
+  num_plots: 6
+  plot_interval: 10
+  plot_fn: ${plot_fn}
+
+  # Training Settings
+  seed: 0
+  # num_workers: 10
+  # num_eval_workers: 10
+  epochs: 100
+  check_validation_every_n_epoch: 1
+  enable_progress_bar: true
+  gradient_clip_val: 0.5

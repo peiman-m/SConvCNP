@@ -1,0 +1,123 @@
+generators:
+  # Base configuration for all generators
+  _shared_gen_configs: &shared_gen_configs
+    dim: ${params.x_dim}
+    min_nc: 5
+    max_nc: 25
+    batch_size: 16
+    
+  train:
+    _target_: utils.data.SyntheticGenerator
+    min_nt: 5
+    max_nt: 25
+    samples_per_epoch: 16_000
+    input_generator: ${input_generators.train}
+    output_generator: ${output_generators.train}
+    <<: *shared_gen_configs
+
+  validation:
+    _target_: utils.data.SyntheticGenerator
+    min_nt: 256
+    max_nt: 256
+    samples_per_epoch: 4096
+    deterministic: true
+    deterministic_seed: 2025
+    input_generator: ${input_generators.validation}
+    output_generator: ${output_generators.validation}
+    <<: *shared_gen_configs
+
+  test:
+    _target_: utils.data.SyntheticGenerator
+    min_nt: 256
+    max_nt: 256
+    samples_per_epoch: 16_000
+    deterministic: true
+    deterministic_seed: 2026
+    input_generator: ${input_generators.test}
+    output_generator: ${output_generators.test}
+    <<: *shared_gen_configs
+
+plot_fn:
+  _target_: utils.plot_fn.SyntheticPlotter
+  xc_range_eval: ${input_generators.validation.context_range}
+  xt_range_eval: ${input_generators.validation.target_range}
+  xc_range_train: ${input_generators.train.context_range}
+  xt_range_train: ${input_generators.train.target_range}
+  figsize: [6.0, 4.0] #width, height
+  y_lim: [-3.0, 3.0]
+  # plot_dir: ${misc.plots_dirpath}
+  points_per_unit: 64
+  savefig: false
+  show_plots: false
+  logging: true   # Will work if wandb_logging_enabled is true
+
+setconv_grid_params:
+  resolution: ${eval:'1.0 / 64.0'}
+  margin: 0.1
+  multiple_of: 64
+  init_lengthscale: ${eval:'2 * ${.resolution}'}
+
+params:
+  x_dim: 1
+  y_dim: 1
+
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 5.0e-4
+
+misc:
+  # Experiment Naming and Organization
+  experiment_name: ${.output_generator}
+  model_run_name: ${model_name}-seed=${.seed}
+
+  # Logging Configuration
+  wandb_logging_enabled: true   # Master toggle for W&B logging
+  wandb_user: your-wandb-entity
+  project: SConvCNP-${.experiment_name}-x=${params.x_dim}d-y=${params.y_dim}d
+  name: ${.model_run_name}
+  eval_name: ${.name}_eval
+  hardware_callback: true       # Hardware and Performance
+
+  # Checkpointing Configuration
+  checkpointing:
+    # Master controls
+    enabled: true                         # Master toggle for all checkpointing
+    local: true                          # Enable/disable local checkpointing
+    wandb_save: false                    # Enable/disable saving checkpoints in wandb
+    # Resume configuration
+    resume:
+      enabled: false                     # Enable/disable resuming from checkpoint
+      checkpoint_path: null              # Path to checkpoint file (local path or wandb artifact)
+    # Last checkpoint configuration
+    last:
+      enabled: true                      # Enable/disable saving most recent epoch as 'last.ckpt'
+    # Periodic checkpoint configuration
+    periodic:
+      enabled: false                      # Enable/disable periodic checkpointing
+      every_n_epochs: 1                   # Save frequency
+    # General settings
+    enable_version_counter: false         # Add version to duplicate checkpoint filenames
+    save_weights_only: true              # Only save model weights
+
+  default_lightning_logger: false         # Enable/disable PyTorch lightning's default local log files
+  
+  # Directory structure for local artifacts
+  artifacts_dir: artifacts/sconvcnp/${.experiment_name}/x=${params.x_dim}d_y=${params.y_dim}d/model=${model_name}/seed=${.seed}
+  checkpoint_dirpath: ${.artifacts_dir}/checkpoints
+  metrics_dirpath: ${.artifacts_dir}/metrics
+  plots_dirpath: ${.artifacts_dir}/plots
+  wandb_save_dir_train: ${.artifacts_dir}/train  # will automatically create a wandb directory
+  wandb_save_dir_eval: ${.artifacts_dir}/eval
+  
+  # Plotting Configuration
+  num_plots: 6
+  plot_interval: 10
+  plot_fn: ${plot_fn}
+
+  # Training Settings
+  seed: 0
+  epochs: 500
+  check_validation_every_n_epoch: 1
+  enable_progress_bar: true
+  gradient_clip_val: 0.5

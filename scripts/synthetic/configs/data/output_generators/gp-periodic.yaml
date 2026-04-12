@@ -1,0 +1,9 @@
+include:
+  - ./gp.yaml
+  
+params:
+  kernels:
+    - ${periodic_kernel}
+
+misc:
+  output_generator: gp-periodic

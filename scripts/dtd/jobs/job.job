@@ -1,0 +1,99 @@
+#!/bin/bash
+
+# Usage:
+# sbatch --job-name="<job_name>" \
+#        --export=BASE_CONFIG_PATH="<base_config_path>",MODEL_CONFIG_PATH="<model_config_path>",SEEDS_ARG="<seeds_config>",OPERATION="<train|eval>",ACCOUNT="<account_number>" \
+#        <job_file>
+# 
+# SEEDS_ARG format:
+#   - For custom list: "LIST:1 30 0"
+#   - For range: "RANGE:5:10" (5 seeds starting from 10)
+
+#SBATCH --time=01:00:00
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --mem=50G
+#SBATCH --gres=gpu:a100:1
+#SBATCH --partition=gpu
+#SBATCH --output=logs/job-output_%x.txt
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=${SLURM_MAIL_USER:-your-email@example.com}
+
+# Read input arguments passed via --export
+BASE_CONFIG_PATH=${BASE_CONFIG_PATH:?Error: BASE_CONFIG_PATH is not set}
+MODEL_CONFIG_PATH=${MODEL_CONFIG_PATH:?Error: MODEL_CONFIG_PATH is not set}
+SEEDS_ARG=${SEEDS_ARG:?Error: SEEDS_ARG is not set}
+OPERATION=${OPERATION:?Error: OPERATION is not set. Must be 'train' or 'eval'}
+ACCOUNT=${ACCOUNT:?Error: ACCOUNT is not set}
+
+# Set the account dynamically
+#SBATCH --account=${ACCOUNT}
+
+# Validate operation
+if [[ "$OPERATION" != "train" && "$OPERATION" != "eval" ]]; then
+    echo "Error: OPERATION must be 'train' or 'eval', got '$OPERATION'"
+    exit 1
+fi
+
+# Adjust time limit based on operation (eval typically takes less time)
+if [[ "$OPERATION" == "eval" ]]; then
+    echo "Running evaluation job."
+else
+    echo "Running training job."
+fi
+
+# Combine config paths into an array
+CONFIG_FILES=(
+    "$BASE_CONFIG_PATH" 
+    "$MODEL_CONFIG_PATH"
+)
+
+# Load required modules
+module purge
+module load GCCcore/13.2.0
+module load Python/3.11.5
+module load WebProxy/0000
+module load git/2.42.0
+
+# Activate virtual environment
+ENV_PATH="/path/to/your/venv/bin/activate"  # Use absolute path if possible
+if [ ! -f "$ENV_PATH" ]; then
+    echo "Error: Virtual environment not found at $ENV_PATH"
+    exit 1
+fi
+source "$ENV_PATH"
+
+# Define the root directory
+ROOT_DIR="/path/to/SConvCNP"  # The absolute path to the project's root directory
+
+# Change to the root directory
+if ! cd "$ROOT_DIR"; then
+    echo "Error: Cannot change to root directory $ROOT_DIR. Exiting."
+    exit 1
+fi
+
+# Parse SEEDS_ARG and create seeds array
+if [[ "$SEEDS_ARG" =~ ^LIST:(.+)$ ]]; then
+    # Custom seed list
+    SEED_VALUES=(${BASH_REMATCH[1]})
+    echo "Using custom seed list: ${SEED_VALUES[*]}"
+elif [[ "$SEEDS_ARG" =~ ^RANGE:([0-9]+):([0-9]+)$ ]]; then
+    # Range of seeds
+    NUM_SEEDS=${BASH_REMATCH[1]}
+    SEED_START=${BASH_REMATCH[2]}
+    SEED_VALUES=()
+    for ((i=0; i<NUM_SEEDS; i++)); do
+        SEED_VALUES+=($((SEED_START + i)))
+    done
+    echo "Using seed range: ${SEED_VALUES[*]} (${NUM_SEEDS} seeds starting from ${SEED_START})"
+else
+    echo "Error: Invalid SEEDS_ARG format: $SEEDS_ARG"
+    echo "Expected: 'LIST:seed1 seed2 ...' or 'RANGE:count:start'"
+    exit 1
+fi
+
+# Run the program with error handling
+for seed in "${SEED_VALUES[@]}"; do
+    echo "Running with seed: $seed"
+    python ${OPERATION}.py --config "${CONFIG_FILES[@]}" --misc.seed="$seed" || { echo "Python script failed at seed $seed"; exit 1; }
+done

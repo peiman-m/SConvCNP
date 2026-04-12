@@ -1,0 +1,41 @@
+input_generators:
+
+  train:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.MixtureBetaSampler
+      alpha_range: [0.01, 10.0]
+      beta_range: [0.01, 10.0]
+      num_modes: 2
+    context_range: [-2.0, 2.0]
+    target_range: [-2.0, 2.0]
+    share_params: True
+
+  validation:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.MixtureBetaSampler
+      alpha_range: [0.01, 10.0]
+      beta_range: [0.01, 10.0]
+      num_modes: 2
+    target_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    context_range: [-2.0, 2.0]
+    target_range: [-2.0, 2.0]
+    
+  test:
+    _target_: utils.data.synthetic.SyntheticInputGenerator
+    context_sampler: 
+      _target_: utils.data.synthetic.input_distributions.MixtureBetaSampler
+      alpha_range: [0.01, 10.0]
+      beta_range: [0.01, 10.0]
+      num_modes: 2
+    target_sampler: 
+      _target_: utils.data.synthetic.input_distributions.UniformSampler
+    context_range: [-2.0, 2.0]
+    target_range: [-2.0, 2.0]
+  
+misc:
+  input_generator: 
+    train: mixture-beta
+    eval: mixture-beta
